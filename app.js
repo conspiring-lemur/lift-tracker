@@ -291,7 +291,8 @@ function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
 const fmt = (n) => (n == null ? '' : (Math.round(n * 10) / 10).toString());
-const fmtDate = (iso, opts = { month: 'short', day: 'numeric' }) => new Date(iso).toLocaleDateString(undefined, opts);
+// A bare "YYYY-MM-DD" parses as UTC midnight, which is the day before in US time zones; read it as local noon.
+const fmtDate = (iso, opts = { month: 'short', day: 'numeric' }) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso + 'T12:00' : iso).toLocaleDateString(undefined, opts);
 const ex = (id) => S.exercises[id] || { id, name: id, type: 'total' };
 const typeOf = (id) => TYPES[ex(id).type] || TYPES.total;
 // Full Body: an off-rotation day whose menu is every exercise from every day. Picking it never moves "Up next".
