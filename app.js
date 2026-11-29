@@ -288,6 +288,15 @@ function lastEntry(exId, skipId) {
 
 const doneSets = (e) => e.sets.filter((x) => x.done);
 
+// Cable pulley ratio (Nate, 2026-11-29). The stack weight is logged as shown on the machine; on a 2:1
+// pulley the real load is half that. PRs, charts and starting weights use the real load so machines don't mix.
+const RATIOS = [1, 2, 4];
+const isCable = (exId) => { const x = ex(exId); return x.cable != null ? !!x.cable : /cable|pulley/i.test(x.name); };
+const ratioOf = (e) => (isCable(e.exId) && e.ratio > 1 ? e.ratio : 1);
+const effSets = (e, sets = doneSets(e)) => { const r = ratioOf(e); return r === 1 ? sets : sets.map((x) => ({ ...x, w: x.w == null ? x.w : x.w / r })); };
+const roundW = (w) => Math.round(w * 2) / 2;
+const describeEntry = (e) => describeSets(e.exId, doneSets(e)) + (ratioOf(e) > 1 ? ` (${ratioOf(e)}:1 pulley)` : '');
+
 function topSet(e) {
   const t = typeOf(e.exId);
   const sets = doneSets(e).filter((x) => (t.w ? x.w != null : true) && (t.r ? num(x.r) > 0 : true));
@@ -357,7 +366,7 @@ const lowerIsBetter = (k) => k === 'assist';
 
 function historySets(exId, skipId) {
   const out = [];
-  for (const s of finished()) if (s.id !== skipId) for (const e of s.entries) if (e.exId === exId) out.push(...doneSets(e));
+  for (const s of finished()) if (s.id !== skipId) for (const e of s.entries) if (e.exId === exId) out.push(...effSets(e));
   return out;
 }
 
@@ -387,14 +396,17 @@ function makeEntry(exId, dayId) {
   const item = dayById(dayId)?.items.find((i) => i.exId === exId);
   const last = lastEntry(exId);
   let sets;
+  // Cable: start on the pulley used last time, converting weights if that differs from the entry copied.
+  const ratio = isCable(exId) ? ex(exId).lastRatio || (last ? ratioOf(last.entry) : 1) : 1;
   if (last) {
-    sets = last.entry.sets.map((x) => ({ w: x.w, r: x.r, done: false }));
+    const k = ratioOf(last.entry) / ratio;
+    sets = last.entry.sets.map((x) => ({ w: x.w == null || k === 1 ? x.w : roundW(x.w * k), r: x.r, done: false }));
   } else {
     const n = defaultSetCount(item, exId);
     const w = typeOf(exId).w ? item?.baseline ?? null : null;
     sets = Array.from({ length: n }, () => ({ w, r: null, done: false }));
   }
-  return { exId, warmup: !!item?.warmup, sets };
+  return isCable(exId) ? { exId, warmup: !!item?.warmup, sets, ratio } : { exId, warmup: !!item?.warmup, sets };
 }
 
 // Plans: the exercises picked for a day are saved, so a workout can be planned ahead.
@@ -436,7 +448,7 @@ function finishWorkout() {
   splitFly(s);
   const prs = [];
   for (const e of s.entries) {
-    const got = newPRs(e.exId, historySets(e.exId, s.id), doneSets(e));
+    const got = newPRs(e.exId, historySets(e.exId, s.id), effSets(e));
     if (got.length) prs.push({ exId: e.exId, items: got });
   }
   s.prs = prs;
@@ -675,12 +687,13 @@ function renderWorkout() {
       <div class="ex-head">
         <div class="ex-titles">
           <h3>${esc(x.name)}${e.warmup ? '<span class="tag">Warm-up</span>' : ''}</h3>
-          <p class="ex-sub">${last ? `Last time · ${fmtDate(last.session.date)}<br><span class="ex-last">${describeSets(e.exId, doneSets(last.entry))}</span>` : esc(x.note || t.label)}</p>
+          <p class="ex-sub">${last ? `Last time · ${fmtDate(last.session.date)}<br><span class="ex-last">${esc(describeEntry(last.entry))}</span>` : esc(x.note || t.label)}</p>
         </div>
         <span class="ex-count ${nDone && nDone >= e.sets.length ? 'full' : ''}">${nDone}/${e.sets.length}</span>
         <button class="icon-btn" data-act="card-menu" data-e="${ei}" aria-label="More options for ${esc(x.name)}">${I.more}</button>
       </div>
       ${bestTxt || last?.entry.note ? `<div class="meta">${bestTxt ? `<span class="meta-pr">${I.star}${esc(bestTxt)}</span>` : ''}${last?.entry.note ? `<span class="meta-note">${I.note}${esc(last.entry.note)}</span>` : ''}</div>` : ''}
+      ${isCable(e.exId) ? `<div class="ratio-row"><span class="ratio-label">Pulley</span><span class="seg ratio-seg" role="group" aria-label="Pulley ratio">${RATIOS.map((r) => `<button class="seg-btn ${ratioOf(e) === r ? 'on' : ''}" data-act="ratio" data-e="${ei}" data-r="${r}" aria-pressed="${ratioOf(e) === r}">${r}:1</button>`).join('')}</span>${ratioOf(e) > 1 && nextW ? `<span class="ratio-eff">≈ ${fmt(nextW / ratioOf(e))} lbs real</span>` : ''}</div>` : ''}
       ${progressionHint(e)}
       <div class="sets">${head}${rows}</div>
       ${plateTxt ? `<p class="plates">${I.plate}${plateTxt}</p>` : ''}
@@ -727,7 +740,7 @@ function renderHistory() {
         ${I.chev}
       </button>
       ${open ? `<div class="hist-body">
-        ${s.entries.map((e) => `<div class="hist-ex"><span class="hist-name">${esc(ex(e.exId).name)}</span><span class="hist-sets">${describeSets(e.exId, doneSets(e)) || 'No sets done'}</span>${e.note ? `<span class="hist-note">${I.note}${esc(e.note)}</span>` : ''}</div>`).join('')}
+        ${s.entries.map((e) => `<div class="hist-ex"><span class="hist-name">${esc(ex(e.exId).name)}</span><span class="hist-sets">${esc(describeEntry(e)) || 'No sets done'}</span>${e.note ? `<span class="hist-note">${I.note}${esc(e.note)}</span>` : ''}</div>`).join('')}
         ${(s.prs || []).map((p) => `<div class="hist-pr">${I.star}<span><b>${esc(ex(p.exId).name)}</b> ${p.items.map(esc).join(', ')}</span></div>`).join('')}
         <div class="hist-actions"><button class="text-btn" data-act="edit-session" data-id="${s.id}">Edit</button><button class="text-btn" data-act="share-card" data-id="${s.id}">${I.share}Share</button><button class="text-btn danger" data-act="del-session" data-id="${s.id}">${I.trash}Delete</button></div>
       </div>` : ''}
@@ -741,7 +754,7 @@ function chartPoints(exId) {
   const type = ex(exId).type, t = TYPES[type] || TYPES.total;
   const pts = [];
   for (const s of finished().sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start)) {
-    const sets = s.entries.filter((e) => e.exId === exId).flatMap(doneSets);
+    const sets = s.entries.filter((e) => e.exId === exId).flatMap((e) => effSets(e));
     if (!sets.length) continue;
     const b = bestsOf(exId, sets);
     const top = topSet({ exId, sets });
@@ -788,7 +801,7 @@ function renderProgress() {
     ${groupH('Personal Records')}
     <div class="group">${Object.keys(b).length ? Object.keys(b).map((k) => { const [l, v] = PR_LABELS[k](b[k]).split(': '); return `<div class="row static"><span class="pr-ico">${I.star}</span><span class="row-title">${esc(l)}</span><span class="row-value">${esc(v)}</span></div>`; }).join('') : '<div class="row static"><span class="row-sub">No records yet</span></div>'}</div>
     ${groupH('Recent Sessions')}
-    <div class="group">${recent.map((s) => `<div class="row static"><span class="row-date">${fmtDate(s.date)}</span><span class="row-value wrap">${describeSets(id, s.entries.filter((e) => e.exId === id).flatMap(doneSets))}</span></div>`).join('')}</div>`;
+    <div class="group">${recent.map((s) => `<div class="row static"><span class="row-date">${fmtDate(s.date)}</span><span class="row-value wrap">${esc(s.entries.filter((e) => e.exId === id).map(describeEntry).join(', '))}</span></div>`).join('')}</div>`;
 }
 
 function drawChart() {
@@ -972,6 +985,7 @@ function renderSheet() {
         <button class="action" data-act="card-mv" data-dir="-1" ${sh.e ? '' : 'disabled'}>Move Up</button>
         <button class="action" data-act="card-mv" data-dir="1" ${sh.e < s.entries.length - 1 ? '' : 'disabled'}>Move Down</button>
         <button class="action" data-act="card-progress">Show Progress</button>
+        ${typeOf(e.exId).weighted ? `<button class="action" data-act="card-cable">${isCable(e.exId) ? 'Not a Cable Machine' : 'Cable Machine (Pulley Ratio)'}</button>` : ''}
         <button class="action danger" data-act="card-rm">Remove from Workout</button></div>
       <button class="action cancel" data-act="close-sheet">Cancel</button>`;
   }
@@ -1028,6 +1042,19 @@ async function onClick(ev) {
       if (S.active && !(await ask('You already have a workout in progress. Replace it with a new one?', 'Replace', true))) return;
       haptic(); nav('push', startWorkout); break;
     case 'resume': nav('push', () => { ui.view = 'workout'; ui.editing = false; render(); scrollTo(0, 0); }); break;
+    case 'ratio': {
+      const e = s.entries[d.e], from = ratioOf(e), to = Number(d.r);
+      if (from === to) break;
+      // A live workout keeps the same real load: convert the sets not done yet. When editing history, only relabel.
+      if (!ui.editing) for (const st of e.sets) if (!st.done && st.w != null) st.w = roundW((st.w * to) / from);
+      e.ratio = to; if (!ui.editing) S.exercises[e.exId].lastRatio = to;
+      haptic(); save(); render(); break;
+    }
+    case 'card-cable': {
+      const e = s.entries[ui.sheet.e], x = S.exercises[e.exId];
+      x.cable = !isCable(e.exId); if (!x.cable) delete e.ratio;
+      ui.sheet = null; save(); render(); break;
+    }
     case 'step': {
       const st = s.entries[d.e].sets[d.s], t = typeOf(s.entries[d.e].exId);
       st.w = Math.max(0, (num(st.w) || 0) + Number(d.d) * (t.step || 5));
@@ -1043,8 +1070,8 @@ async function onClick(ev) {
         // carry this set's numbers into the next untouched set
         const nx = e.sets[+d.s + 1];
         if (nx && !nx.done && nx.w == null && st.w != null) nx.w = st.w;
-        const prior = [...historySets(e.exId, s.id), ...e.sets.filter((x, i) => x.done && i !== +d.s)];
-        const prs = newPRs(e.exId, prior, [st]);
+        const prior = [...historySets(e.exId, s.id), ...effSets(e, e.sets.filter((x, i) => x.done && i !== +d.s))];
+        const prs = newPRs(e.exId, prior, effSets(e, [st]));
         haptic();
         if (prs.length) { toast(`New PR! ${prs.join(' · ')}`, 'pr'); setTimeout(haptic, 120); }
         if (!ui.editing) startRest();

@@ -527,3 +527,10 @@ html[data-nav="pop"]::view-transition-new(root) { animation: vt-in-left 0.4s var
 .wt-pct { color: var(--blue); font-weight: 600; }
 .wn-bar { position: absolute; left: 0; bottom: -0.5px; height: 3px; background: var(--blue); border-radius: 0 2px 2px 0; transition: width 0.45s var(--ease); }
 .wn-bar.full { background: var(--green); }
+
+/* Cable pulley ratio */
+.ratio-row { display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; }
+.ratio-label { font-size: 13px; color: var(--label-2); }
+.ratio-seg { margin: 0; flex: none; }
+.ratio-seg .seg-btn { flex: none; height: 28px; padding: 0 12px; font-size: 13px; }
+.ratio-eff { font-size: 13px; color: var(--label-2); font-variant-numeric: tabular-nums; margin-left: auto; }
