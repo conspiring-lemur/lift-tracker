@@ -363,8 +363,10 @@ const describeSet = (exId, x) => {
   if (type === 'circuit') return 'done';
   if (type === 'timed') return `${fmt(x.r)}s`;
   if (type === 'cardio') return [x.w != null ? `${fmt(x.w)} min` : '', x.r ? `${fmt(x.r)} mi` : ''].filter(Boolean).join(', ');
-  if (type === 'bw') return (x.w ? `+${fmt(x.w)}×` : '') + `${fmt(x.r)}`;
-  return `${fmt(x.w)}×${fmt(x.r) || '?'}`;
+  // Weight first with its unit, then reps: "55 lbs each × 6".
+  if (type === 'bw') return x.w ? `+${fmt(x.w)} lbs × ${fmt(x.r)}` : `${fmt(x.r)} reps`;
+  if (type === 'assisted') return `${fmt(x.w)} lbs assist × ${fmt(x.r) || '?'}`;
+  return `${fmt(x.w)} ${t.w} × ${fmt(x.r) || '?'}`;
 };
 
 function plates(w) {
@@ -375,14 +377,14 @@ function plates(w) {
   return `Bar + ${out.join(', ')} per side` + (side > 0.01 ? ` (+${fmt(side)})` : '');
 }
 
-// "140×8, 140×8, 140×8" -> "140×8 ×3"
+// "140 lbs × 8" three times -> "140 lbs × 8 (3 sets)"
 function describeSets(exId, sets) {
   const parts = [];
   for (const x of sets) {
     const t = describeSet(exId, x), last = parts[parts.length - 1];
     if (last && last.t === t) last.n++; else parts.push({ t, n: 1 });
   }
-  return parts.map((q) => (q.n > 1 ? `${q.t} ×${q.n}` : q.t)).join(', ');
+  return parts.map((q) => (q.n > 1 ? `${q.t} (${q.n} sets)` : q.t)).join(', ');
 }
 
 /* ---------- personal records ---------- */
@@ -1358,10 +1360,9 @@ function drawShareCard(s) {
   y += 20;
   shown.forEach((e, i) => {
     const top = topSet(e), right = top ? describeSet(e.exId, top) : `${doneSets(e).length} sets`;
-    const unit = top && typeOf(e.exId).w && !['bw', 'cardio', 'timed', 'circuit'].includes(ex(e.exId).type) ? ` ${typeOf(e.exId).w}` : '';
     const ry = y + i * 92;
     if (i) { g.fillStyle = 'rgba(84,84,88,0.65)'; g.fillRect(P, ry, W - 2 * P, 2); }
-    g.font = font(700, 40); const rText = right + unit, rw = g.measureText(rText).width;
+    g.font = font(700, 40); const rText = right, rw = g.measureText(rText).width;
     g.fillStyle = prIds.has(e.exId) ? '#ff9f0a' : '#30d158'; g.fillText(rText, W - P - rw, ry + 62);
     let nameMax = W - 2 * P - rw - 40;
     if (prIds.has(e.exId)) { g.fillStyle = '#ff9f0a'; star(W - P - rw - 34, ry + 48, 16); nameMax -= 44; }
