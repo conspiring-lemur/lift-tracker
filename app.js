@@ -55,6 +55,8 @@ function cleanupExercises(d) {
   }
   if (!d.migrations.includes('hamstring-both-2026-11-28')) hamstringBoth(d);
   if (!d.migrations.includes('decline-crunch-2026-11-28')) addDeclineCrunch(d);
+  if (!d.migrations.includes('cable-2to1-2026-11-29')) cable2to1(d, CABLE_2TO1, 'cable-2to1-2026-11-29');
+  if (!d.migrations.includes('cable-2to1-2026-11-29c')) cable2to1(d, [/^cable face pulls?$/i, /^face pulls?$/i], 'cable-2to1-2026-11-29c');
   for (const sess of [...(d.sessions || []), ...(d.active ? [d.active] : [])]) splitFly(sess, d);
   return d;
 }
@@ -156,6 +158,56 @@ function addDeclineCrunch(d) {
     day.items.splice(at < 0 ? day.items.length : at, 0, { exId: id, baseline: null, warmup: false });
   }
   d.migrations.push('decline-crunch-2026-11-28');
+}
+
+// Cable lateral and front raises were logged on a 2:1 pulley before 2026-11-29, so those weights
+// count half; the 1:1 machine Nate used on 2026-11-29 holds the real PRs (Nate, 2026-11-29).
+// Face pulls got the same treatment later that day under their own flag.
+// Runs from load(), before the helpers further down exist, so it carries its own PR maths.
+const CABLE_2TO1 = [/^cable lateral raises?$/i, /^cable front raises?$/i];
+function cable2to1(d, patterns, flag) {
+  const exs = d.exercises || {};
+  const n = (v) => { const x = parseFloat(v); return Number.isFinite(x) ? x : null; };
+  const labels = { weight: (v) => `Heaviest: ${Math.round(v * 10) / 10} lbs`, e1rm: (v) => `Best est. 1RM: ${Math.round(v)} lbs`, reps: (v) => `Most reps: ${Math.round(v * 10) / 10}` };
+  const bests = (type, sets) => {
+    const t = TYPES[type] || TYPES.total, b = {};
+    for (const x of sets) {
+      const w = n(x.w), r = n(x.r);
+      if (t.weighted && w != null && r > 0) {
+        if (b.weight == null || w > b.weight) b.weight = w;
+        const e = w > 0 ? w * (1 + r / 30) : 0;
+        if (b.e1rm == null || e > b.e1rm) b.e1rm = e;
+      }
+    }
+    return b;
+  };
+  const real = (e) => e.sets.filter((x) => x.done).map((x) => ({ ...x, w: x.w == null || !(e.ratio > 1) ? x.w : x.w / e.ratio }));
+  const sessions = (d.sessions || []).filter((s) => s.finished).sort((a, b) => a.date.localeCompare(b.date) || (a.start || 0) - (b.start || 0));
+  for (const re of patterns) {
+    const x = Object.values(exs).find((v) => re.test((v.name || '').trim()));
+    if (!x) continue;
+    const id = x.id;
+    for (const s of sessions) if (s.date < '2026-11-29') for (const e of s.entries || []) if (e.exId === id) { e.ratio = 2; s.updatedAt = Date.now(); }
+    // Rebuild this exercise's PR badges the way finishWorkout does, on the real load.
+    const prior = [];
+    for (const s of sessions) {
+      const mine = (s.entries || []).filter((e) => e.exId === id);
+      if (!mine.length && !(s.prs || []).some((p) => p.exId === id)) continue;
+      const got = [];
+      for (const e of mine) {
+        const cand = real(e), before = bests(x.type, prior), after = bests(x.type, [...prior, ...cand]);
+        const items = Object.keys(after).filter((k) => before[k] != null && labels[k] && after[k] > before[k] + 1e-9).map((k) => labels[k](after[k]));
+        if (items.length) got.push({ exId: id, items });
+      }
+      const at = (s.prs || []).findIndex((p) => p.exId === id);
+      const rest = (s.prs || []).filter((p) => p.exId !== id);
+      if (got.length || s.prs) { rest.splice(at < 0 ? rest.length : Math.min(at, rest.length), 0, ...got); s.prs = rest; }
+      if (got.length || at >= 0) s.updatedAt = Date.now(); // the newer edit wins when devices merge
+      for (const e of mine) prior.push(...real(e));
+    }
+    x.lastRatio = 1;
+  }
+  d.migrations.push(flag);
 }
 
 // Moves every use of one exercise onto another: day menus, logged sets, PRs and plans.
