@@ -63,6 +63,11 @@ function cleanupExercises(d) {
     if (d.exercises?.['supine-bench']?.type === 'side') d.exercises['supine-bench'].type = 'total';
     d.migrations.push('iso-bench-total-2026-12-01');
   }
+  if (!d.migrations.includes('iso-totals-2026-12-01b')) {
+    // Same for the other iso-lateral chest machines: Nate logs the total of both arms (2026-12-01).
+    for (const id of ['supine-bench', 'iso-lateral-supine-incline-press', 'iso-lateral-decline-press', 'cross-chest-machine']) if (d.exercises?.[id]?.type === 'side') d.exercises[id].type = 'total';
+    d.migrations.push('iso-totals-2026-12-01b');
+  }
   for (const sess of [...(d.sessions || []), ...(d.active ? [d.active] : [])]) splitFly(sess, d);
   return d;
 }

@@ -1,5 +1,5 @@
 // Offline cache for the app shell. Bump VERSION whenever a file changes so phones pick up the update.
-const VERSION = 'lifts-v26';
+const VERSION = 'lifts-v27';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'seed.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 const NET_WAIT_MS = 3000; // past this, a page or app file comes from the cache (the Mac may be off or out of reach)
 const MISS_MS = 30000; // after a miss, answer from the cache straight away for a while (still refreshing in the background)
