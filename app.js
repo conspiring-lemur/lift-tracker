@@ -58,6 +58,11 @@ function cleanupExercises(d) {
   if (!d.migrations.includes('cable-2to1-2026-11-29')) cable2to1(d, CABLE_2TO1, 'cable-2to1-2026-11-29');
   if (!d.migrations.includes('cable-2to1-2026-11-29c')) cable2to1(d, [/^cable face pulls?$/i, /^face pulls?$/i], 'cable-2to1-2026-11-29c');
   if (!d.migrations.includes('decline-db-2026-12-01')) declineDumbbell(d);
+  if (!d.migrations.includes('iso-bench-total-2026-12-01')) {
+    // Nate logs Iso-lateral bench press as the total of both arms (90, 140), not per side (2026-12-01).
+    if (d.exercises?.['supine-bench']?.type === 'side') d.exercises['supine-bench'].type = 'total';
+    d.migrations.push('iso-bench-total-2026-12-01');
+  }
   for (const sess of [...(d.sessions || []), ...(d.active ? [d.active] : [])]) splitFly(sess, d);
   return d;
 }
@@ -83,8 +88,8 @@ function renamesB(d, flag = 'renames-2026-11-26b') {
     'iso-lateral-supine-incline-press': ['Iso-lateral supine incline press', 'Iso-lateral incline press'],
   };
   for (const [id, [from, to]] of Object.entries(renames)) if (exs[id] && exs[id].name === from) exs[id].name = to;
-  // Supine bench is a bench machine with a weighted arm on each side, so log it per side.
-  if (exs['supine-bench'] && exs['supine-bench'].type === 'hand') exs['supine-bench'].type = 'side';
+  // Supine bench is a bench machine with a weighted arm on each side; Nate logs the total of both arms.
+  if (exs['supine-bench'] && exs['supine-bench'].type === 'hand') exs['supine-bench'].type = 'total';
   // If "Upright rows" was already added from Suggestions, fold it into the renamed Standing rows.
   if (exs['upright-rows'] && exs['standing-rows']) mergeExercise(d, 'upright-rows', 'standing-rows');
   d.migrations.push(flag);

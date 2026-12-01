@@ -67,7 +67,7 @@ window.SEED_PROGRAM = [
     ['Bench press', 'total', 90],
     ['Incline burnout', 'circuit', null, false, 'Work down from 50 lbs, removing 5-10 lbs each set'],
     ['Incline dumbbell press', 'hand', 55],
-    ['Supine bench', 'hand', 110],
+    ['Supine bench', 'total', 110],
     ['Iso-lateral supine incline press', 'side', 70],
     ['Iso-lateral decline press', 'side', 90],
     ['Triceps cable pulls', 'total', 140, false, '40 lbs single arm'],
