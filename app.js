@@ -57,8 +57,17 @@ function cleanupExercises(d) {
   if (!d.migrations.includes('decline-crunch-2026-11-28')) addDeclineCrunch(d);
   if (!d.migrations.includes('cable-2to1-2026-11-29')) cable2to1(d, CABLE_2TO1, 'cable-2to1-2026-11-29');
   if (!d.migrations.includes('cable-2to1-2026-11-29c')) cable2to1(d, [/^cable face pulls?$/i, /^face pulls?$/i], 'cable-2to1-2026-11-29c');
+  if (!d.migrations.includes('decline-db-2026-12-01')) declineDumbbell(d);
   for (const sess of [...(d.sessions || []), ...(d.active ? [d.active] : [])]) splitFly(sess, d);
   return d;
+}
+
+// "Decline bench" from the Chest suggestions was really a decline dumbbell press (Nate, 2026-12-01).
+// Same id, so the sets logged under it stay attached; weights now read per dumbbell.
+function declineDumbbell(d) {
+  const x = Object.values(d.exercises || {}).find((e) => e.id === 'decline-bench' || /^decline bench( press)?$/i.test(e.name.trim()));
+  if (x) Object.assign(x, { name: 'Decline dumbbell press', type: 'hand' });
+  d.migrations.push('decline-db-2026-12-01');
 }
 
 // Clearer names Nate approved (2026-11-26). Same ids, so history and PRs stay attached.

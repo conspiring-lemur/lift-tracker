@@ -102,9 +102,9 @@ window.SUGGESTIONS = {
   back: [['Pull ups (unassisted)', 'bw'], ['T-bar row', 'total'], ['Straight-arm cable pulldown', 'total'], ['Chest-supported row', 'hand'], ['Back extensions', 'bw'], ['Rack pulls', 'total']],
   leg: [['Romanian deadlift', 'total'], ['Goblet squat', 'total'], ['Step-ups', 'hand'], ['Seated calf raises', 'total'], ['Hanging leg raises', 'bw']],
   shoulder: [['Barbell overhead press', 'total'], ['Arnold press', 'hand'], ['Upright rows', 'total'], ['Dumbbell shrugs', 'hand'], ['Rear delt cable fly', 'total']],
-  chest: [['Cable crossover', 'total'], ['Dumbbell flys', 'hand'], ['Decline bench', 'total'], ['Weighted dips', 'bw'], ['Dumbbell pullover', 'total'], ['Ab wheel rollout', 'bw']],
+  chest: [['Cable crossover', 'total'], ['Dumbbell flys', 'hand'], ['Decline dumbbell press', 'hand'], ['Weighted dips', 'bw'], ['Dumbbell pullover', 'total'], ['Ab wheel rollout', 'bw']],
   arm: [['Preacher curls', 'total'], ['Overhead tricep extension', 'total'], ['Concentration curls', 'hand'], ['EZ-bar curls', 'total'], ['Rope pushdowns', 'total'], ['Reverse curls', 'total']],
 };
 
 // Barbell lifts get plate math (45 lb bar). Exercise ids.
-window.BARBELL = ['squats', 'incline-bench', 'bench-press', 'close-grip-bench-press', 'barbell-skull-crusher', 'forearm-wrist-barbell-curls', 'romanian-deadlift', 'barbell-overhead-press', 'rack-pulls', 'decline-bench', 'upright-rows', 'ez-bar-curls'];
+window.BARBELL = ['squats', 'incline-bench', 'bench-press', 'close-grip-bench-press', 'barbell-skull-crusher', 'forearm-wrist-barbell-curls', 'romanian-deadlift', 'barbell-overhead-press', 'rack-pulls', 'upright-rows', 'ez-bar-curls'];
